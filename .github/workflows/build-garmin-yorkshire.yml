@@ -1,7 +1,13 @@
-name: Build Garmin - Yorkshire and the Humber
+name: Build Garmin - Yorkshire and the Humber (OpenTopoMap recipe)
 
 on:
   workflow_dispatch:
+
+env:
+  # OpenTopoMap repo commit the style/TYP/options come from (pinned so builds are repeatable)
+  OTM_COMMIT: 60c50cb8329d67c8556cd9f25b4a8e50bfc19c91
+  AREA: Yorkshire and the Humber
+  SLUG: yorkshire-and-the-humber
 
 jobs:
   build:
@@ -15,71 +21,88 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y wget unzip
+          sudo apt-get install -y wget unzip zip git
+
+      - name: Get OpenTopoMap style, TYP and options
+        run: |
+          git clone https://github.com/der-stefan/OpenTopoMap.git
+          git -C OpenTopoMap checkout "$OTM_COMMIT"
+          ls OpenTopoMap/garmin OpenTopoMap/garmin/style OpenTopoMap/garmin/style/typ
 
       - name: Download mkgmap
         run: |
           wget -q --tries=5 --waitretry=15 --retry-connrefused \
-            https://www.mkgmap.org.uk/download/mkgmap-r4924.zip \
-            -O mkgmap.zip
+            https://www.mkgmap.org.uk/download/mkgmap-r4924.zip -O mkgmap.zip
           unzip -q mkgmap.zip -d mkgmap
 
       - name: Download splitter
         run: |
           wget -q --tries=5 --waitretry=15 --retry-connrefused \
-            https://www.mkgmap.org.uk/download/splitter-r654.zip \
-            -O splitter.zip
+            https://www.mkgmap.org.uk/download/splitter-r654.zip -O splitter.zip
           unzip -q splitter.zip -d splitter
+
+      - name: Download bounds and precompiled sea
+        run: |
+          # URLs are the ones in OpenTopoMap's garmin/README.md; not tested from here
+          wget -q --tries=5 --waitretry=15 --retry-connrefused \
+            https://www.thkukuk.de/osm/data/bounds-latest.zip -O bounds-latest.zip
+          wget -q --tries=5 --waitretry=15 --retry-connrefused \
+            https://www.thkukuk.de/osm/data/sea-latest.zip -O sea-latest.zip
+          ls -lh bounds-latest.zip sea-latest.zip
+          df -h .
 
       - name: Download Yorkshire and the Humber
         run: |
-          wget -q --timeout=300 --tries=5 --waitretry=15 \
-            --retry-connrefused \
+          wget -q --timeout=300 --tries=5 --waitretry=15 --retry-connrefused \
             "https://download.openstreetmap.fr/extracts/europe/united_kingdom/england/yorkshire_and_the_humber-latest.osm.pbf" \
-            -O yorkshire_and_the_humber.osm.pbf
-          ls -lh yorkshire_and_the_humber.osm.pbf
+            -O area.osm.pbf
+          ls -lh area.osm.pbf
+          echo "DATA_DATE=$(date -r area.osm.pbf +%F)" >> "$GITHUB_ENV"
 
       - name: Split map
         run: |
           mkdir -p split
           SPLITTER=$(find splitter -name 'splitter.jar' | head -1)
-          java -Xmx6G -jar "$SPLITTER" \
+          java -Xmx8G -jar "$SPLITTER" \
             --mapid=68000001 \
-            --description="Yorkshire and the Humber" \
             --output-dir=split \
-            yorkshire_and_the_humber.osm.pbf
+            area.osm.pbf
+          ls split | head -30
 
-      - name: Build Garmin IMG
+      - name: Build Garmin IMG (OpenTopoMap options, style and TYP)
         run: |
           mkdir -p output
-          find split -maxdepth 2 -type f -printf "%p\n" | sort | head -50
-          echo "===== template.args ====="
-          cat split/template.args
           MKGMAP=$(find mkgmap -name 'mkgmap.jar' | head -1)
-          java -Xmx6G -jar "$MKGMAP" \
-            --family-id=6800 \
-            --family-name="WristNav Garmin Test" \
-            --series-name="Yorkshire and the Humber" \
-            --country-abbr=GBR \
-            --country-name="United Kingdom" \
-            --area-name="Yorkshire and the Humber" \
-            --product-id=1 \
-            --gmapsupp \
-            --merge-lines \
-            --style-file=garmin-style \
+          G=OpenTopoMap/garmin
+          NAME="OpenTopoMap ${AREA} ${DATA_DATE}"
+          java -Xmx8G -jar "$MKGMAP" \
             --output-dir=output \
-            -c split/template.args \
-            typ.txt
-
+            --style-file=$G/style/opentopomap \
+            --description="$NAME" \
+            --area-name="$NAME" \
+            --overview-mapname="OpenTopoMap_${SLUG}" \
+            --family-name="$NAME" \
+            --family-id=6800 \
+            --series-name="$NAME" \
+            --bounds=bounds-latest.zip \
+            --precomp-sea=sea-latest.zip \
+            -c $G/opentopomap_options \
+            split/*.osm.pbf \
+            $G/style/typ/opentopomap.txt
           ls -lh output
 
-      - name: Upload Garmin IMG
+      - name: Package like garmin.opentopomap.org (zip containing one .img)
+        run: |
+          mv output/gmapsupp.img "output/otm-${SLUG}.img"
+          (cd output && zip -q "otm-${SLUG}.zip" "otm-${SLUG}.img")
+          ls -lh output/otm-${SLUG}.*
+
+      - name: Upload Garmin zip
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view garmin-test &>/dev/null || \
             gh release create garmin-test \
               --title "Garmin Test Maps" \
-              --notes "Test Garmin IMG map generated from OSMFR Yorkshire and the Humber."
-
-          gh release upload garmin-test output/gmapsupp.img --clobber
+              --notes "Test Garmin IMG maps built with the OpenTopoMap recipe."
+          gh release upload garmin-test "output/otm-${SLUG}.zip" --clobber
