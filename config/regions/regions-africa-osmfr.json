@@ -452,25 +452,25 @@
   {
     "id": "ceuta",
     "name": "Ceuta",
-    "path": "africa/spain/ceuta",
+    "path": "europe/spain/ceuta",
     "pbf": "https://download.openstreetmap.fr/extracts/africa/spain/ceuta-latest.osm.pbf"
   },
   {
     "id": "melilla",
     "name": "Melilla",
-    "path": "africa/spain/melilla",
+    "path": "europe/spain/melilla",
     "pbf": "https://download.openstreetmap.fr/extracts/africa/spain/melilla-latest.osm.pbf"
   },
   {
     "id": "las_palmas",
     "name": "Las Palmas",
-    "path": "africa/spain/canarias/las_palmas",
+    "path": "europe/spain/canarias/las_palmas",
     "pbf": "https://download.openstreetmap.fr/extracts/africa/spain/canarias/las_palmas-latest.osm.pbf"
   },
   {
     "id": "santa_cruz_de_tenerife",
     "name": "Santa Cruz de Tenerife",
-    "path": "africa/spain/canarias/santa_cruz_de_tenerife",
+    "path": "europe/spain/canarias/santa_cruz_de_tenerife",
     "pbf": "https://download.openstreetmap.fr/extracts/africa/spain/canarias/santa_cruz_de_tenerife-latest.osm.pbf"
   },
   {
