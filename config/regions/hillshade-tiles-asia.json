@@ -9889,9 +9889,9 @@
       "name": "Azerbaijan",
       "bbox": {
         "west": 44.55,
-        "south": 38.0472,
-        "east": 51.9232,
-        "north": 42.8744
+        "south": 38.1853,
+        "east": 51.5556,
+        "north": 42.3879
       },
       "tiles": [
         "N38E044.hgt",
